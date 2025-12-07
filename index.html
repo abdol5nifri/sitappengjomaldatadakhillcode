@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>English Pro App</title>
+    <!-- مكتبة قراءة ملفات CSV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <style>
+        /* --- نفس التصميم السابق (لم يتغير شيء في الشكل) --- */
+        :root { --primary: #2563eb; --accent: #f59e0b; --success: #22c55e; --danger: #ef4444; --whatsapp: #25D366; --bg: #f0f4f8; --text: #0f172a; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); min-height: 80vh; overflow-y: auto; display: flex; justify-content: center; align-items: center; padding: 20px 0; }
+        .container { width: 100%; max-width: 450px; display: flex; flex-direction: column; padding: 15px; gap: 12px; position: relative; background: white; border-radius: 20px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        .header { display: flex; justify-content: center; flex-shrink: 0; }
+        a { text-decoration: none !important; border: none !important; outline: none !important; }
+        .logo { display: flex; align-items: center; gap: 8px; background: white; padding: 5px 20px; border-radius: 50px; box-shadow: 0 2px 10px rgba(37, 99, 235, 0.1); border: 1px solid #e2e8f0; text-decoration: none !important; }
+        .logo-icon { font-size: 1.4rem; }
+        .logo-text { font-size: 1.2rem; font-weight: 900; color: var(--primary); }
+        .logo-text span { color: var(--accent); }
+        .search-box-container { display: flex; gap: 8px; width: 100%; position: relative; align-items: center; }
+        .search-input { flex: 1; padding: 10px 15px; border-radius: 12px; border: 2px solid #e2e8f0; outline: none; font-size: 0.95rem; transition: border-color 0.3s; }
+        .search-input:focus { border-color: var(--primary); }
+        .search-btn { background: var(--primary); color: white; border: none; border-radius: 12px; padding: 0 15px; height: 42px; cursor: pointer; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
+        .clear-btn { background: #f1f5f9; color: #64748b; border: none; border-radius: 12px; padding: 0 12px; height: 42px; cursor: pointer; font-size: 1rem; display: none; transition: all 0.2s; }
+        .clear-btn:hover { background: #fee2e2; color: var(--danger); }
+        .search-results { display: none; flex-direction: column; background: white; border: 1px solid #e2e8f0; border-radius: 12px; max-height: 200px; overflow-y: auto; position: absolute; top: 115px; left: 15px; right: 15px; z-index: 100; box-shadow: 0 10px 25px rgba(0,0,0,0.15); }
+        .search-item { padding: 12px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.2s; }
+        .search-item:hover { background: #f8fafc; }
+        .search-item:last-child { border-bottom: none; }
+        .search-en { font-weight: bold; color: var(--primary); direction: ltr; }
+        .search-ar { color: #64748b; font-size: 0.9rem; }
+        .mode-toggle { display: flex; background: #e2e8f0; padding: 4px; border-radius: 12px; gap: 4px; flex-shrink: 0; }
+        .mode-btn { flex: 1; padding: 8px; border: none; border-radius: 10px; background: transparent; color: #64748b; font-weight: bold; cursor: pointer; font-size: 0.85rem; }
+        .mode-btn.active { background: white; color: var(--primary); box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .score-board { display: flex; justify-content: space-between; background: white; padding: 8px 15px; border-radius: 12px; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.05); font-size: 0.9rem; border: 1px solid #e2e8f0; flex-shrink: 0; }
+        .score-correct { color: var(--success); }
+        .score-wrong { color: var(--danger); }
+        .scene { width: 100%; height: 280px; min-height: 280px; perspective: 1000px; cursor: pointer; flex-shrink: 0; }
+        .card { width: 100%; height: 100%; position: relative; transition: transform 0.8s cubic-bezier(0.4, 0.2, 0.2, 1); transform-style: preserve-3d; border-radius: 16px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        .card.is-flipped { transform: rotateY(180deg); }
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; border-radius: 16px; background: white; color: var(--primary); border: 2px solid #e2e8f0; overflow-y: auto; }
+        .front { font-size: 1.6rem; font-weight: 800; gap: 5px; }
+        .back { transform: rotateY(180deg); background-color: #fffbeb; color: var(--text); justify-content: center; }
+        .card-img { max-width: 180px; max-height: 180px; object-fit: contain; margin-top: 8px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1)); opacity: 0; transform: scale(0.5); transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: none; }
+        .card-img.pop-in { display: block; opacity: 1; transform: scale(1); animation: bounceIn 0.6s; }
+        @keyframes bounceIn { 0% { opacity: 0; transform: scale(0.3); } 50% { opacity: 1; transform: scale(1.1); } 70% { transform: scale(0.9); } 100% { transform: scale(1); } }
+        .result-stats { font-size: 1rem; color: #334155; margin-top: 8px; line-height: 1.6; }
+        .result-stats span { font-weight: bold; }
+        .cta-content { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+        .cta-img { width: 70px; height: auto; }
+        .cta-title { color: var(--accent); font-weight: 900; font-size: 1.2rem; }
+        .cta-desc { font-size: 0.85rem; color: #64748b; max-width: 90%; line-height: 1.4; }
+        .cta-btn { background: var(--primary); color: white; padding: 10px 20px; border-radius: 50px; text-decoration: none; font-weight: bold; box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3); animation: pulse 2s infinite; margin-top: 5px; font-size: 0.9rem; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        .word-meaning { font-weight: 800; margin-bottom: 6px; color: var(--primary); font-size: 1.3rem; }
+        .word-pronunciation { font-size: 0.9rem; color: #64748b; font-family: 'Courier New', monospace; margin-top: -5px; margin-bottom: 10px; direction: ltr; font-weight: normal; }
+        .example-en { font-size: 0.9rem; color: #334155; font-style: italic; margin-bottom: 5px; direction: ltr; width: 100%; line-height: 1.3; }
+        .example-ar { font-size: 0.8rem; color: #64748b; border-top: 1px dashed #cbd5e1; padding-top: 5px; width: 100%; }
+        .hint-text { text-align: center; font-size: 0.75rem; color: #94a3b8; margin-bottom: 5px; flex-shrink: 0; }
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex-shrink: 0; margin-bottom: 5px; }
+        .option-btn { padding: 15px 10px; min-height: 55px; border: 2px solid #e2e8f0; border-radius: 12px; background: white; color: var(--text); font-size: 0.95rem; cursor: pointer; font-weight: 700; box-shadow: 0 3px 0 #e2e8f0; position: relative; top: 0; display: flex; align-items: center; justify-content: center; transition: all 0.1s; }
+        .option-btn:active { top: 3px; box-shadow: none; }
+        .option-btn:hover { background-color: #f8fafc; }
+        .option-btn.correct { background-color: #dcfce7; border-color: var(--success); color: #15803d; box-shadow: 0 3px 0 #15803d; }
+        .option-btn.wrong { background-color: #fee2e2; border-color: var(--danger); color: #b91c1c; box-shadow: 0 3px 0 #b91c1c; }
+        .disabled { pointer-events: none; opacity: 0.8; }
+        .counter { text-align: center; color: #94a3b8; font-size: 0.8rem; margin-bottom: 5px; flex-shrink: 0; }
+        
+        .download-data-btn { background-color: #f1f5f9; color: #475569; border: 1px dashed #cbd5e1; width: 100%; padding: 10px; border-radius: 12px; cursor: pointer; font-size: 0.85rem; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 5px; transition: all 0.2s; }
+        .download-data-btn:hover { background-color: #e2e8f0; color: var(--primary); border-color: var(--primary); }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); display: none; justify-content: center; align-items: center; z-index: 999; padding: 20px; }
+        .modal-box { background: white; width: 100%; max-width: 320px; padding: 25px; border-radius: 20px; text-align: center; animation: popIn 0.3s; }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal-img { width: 100px; margin-bottom: 15px; }
+        .promo-btn { display: block; width: 100%; padding: 12px; margin: 10px 0; background: var(--accent); color: white; text-decoration: none; font-weight: bold; border-radius: 10px; }
+        .close-modal-btn { background: none; border: none; color: #94a3b8; text-decoration: underline; cursor: pointer; }
+        .whatsapp-btn { background-color: var(--whatsapp); color: white; border: none; display: flex; justify-content: center; align-items: center; gap: 8px; text-decoration: none; font-weight: bold; border-radius: 12px; padding: 12px; font-size: 1rem; width: 100%; margin-top: 5px; }
+        @media (max-width: 768px) { body { overflow-y: auto; padding: 10px; } .container { height: auto; min-height: auto; } .scene { flex-grow: 0; height: 280px; } .options-grid { height: auto; } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- HEADER -->
+        <div class="header">
+            <a href="#">
+                <div class="logo">
+                    <div class="logo-icon">🎓</div> 
+                    <div class="logo-text">English<span>Pro</span></div>
+                </div>
+            </a>
+        </div>
+
+        <!-- SEARCH BOX -->
+        <div class="search-box-container">
+            <input type="text" id="searchInput" class="search-input" placeholder="اكتب كلمة للبحث..." oninput="performSearch()" onkeypress="handleEnter(event)">
+            <button class="clear-btn" id="clearBtn" onclick="clearSearch()">✕</button>
+            <button class="search-btn" onclick="performSearch()">🔍</button>
+        </div>
+
+        <div id="searchResults" class="search-results"></div>
+
+        <div class="mode-toggle">
+            <button class="mode-btn active" onclick="setMode('en_ar')" id="btn_en_ar">🇬🇧 Eng ➡️ Ar</button>
+            <button class="mode-btn" onclick="setMode('ar_en')" id="btn_ar_en">Ar ➡️ Eng 🇬🇧</button>
+        </div>
+
+        <div class="score-board">
+            <div class="score-correct">✅ <span id="correctCount">0</span></div>
+            <div class="score-wrong">❌ <span id="wrongCount">0</span></div>
+        </div>
+
+        <div class="scene" onclick="flipCard()">
+            <div class="card" id="questionCard">
+                <div class="card-face front" id="cardFront">
+                    ...
+                </div>
+                <div class="card-face back" id="cardBack"></div>
+            </div>
+        </div>
+        <div class="hint-text">(اضغط للكشف)</div>
+
+        <div class="options-grid" id="optionsContainer"></div>
+        <div class="counter" id="progressCounter">0 / 0</div>
+
+        <button class="download-data-btn" onclick="downloadFullData()">
+            📄 تحميل قاعدة البيانات (.txt)
+        </button>
+    </div>
+
+    <!-- POPUP -->
+    <div class="modal-overlay" id="promoModal">
+        <div class="modal-box">
+            <img src="https://cdn-icons-png.flaticon.com/512/3389/3389081.png" alt="Book" class="modal-img">
+            <h3>🎁 هدية خاصة!</h3>
+            <p style="color:#64748b; font-size:0.9rem; margin-bottom:15px;">حمل كتاب "أهم 500 كلمة" مجاناً.</p>
+            <a href="https://www.google.com" target="_blank" class="promo-btn">📥 تحميل الكتاب</a>
+            <button class="close-modal-btn" onclick="closeModal()">أكمل الاختبار</button>
+        </div>
+    </div>
+
+    <script>
+        // =================================================================
+        // 🔥🔥 هام جداً: ضع الداتا الخاصة بك هنا يدوياً بين علامتي ` ` 🔥🔥
+        // =================================================================
+        // ملاحظة: يمكنك نسخ محتوى ملف CSV ولصقه هنا مباشرة.
+        // تأكد من عدم حذف العلامات المائلة ` ` في البداية والنهاية.
+        
+        const manualCSV = `en,ar,Pronunciation,image,example,ex_ar
+Car,سيارة,/kɑːr/,https://cdn-icons-png.flaticon.com/512/3202/3202926.png,I drive a red car,أقود سيارة حمراء
+Apple,تفاحة,/ˈæp.əl/,https://cdn-icons-png.flaticon.com/512/415/415733.png,I eat an apple,أنا آكل تفاحة
+Book,كتاب,/bʊk/,https://cdn-icons-png.flaticon.com/512/3389/3389081.png,Read a book,اقرأ كتاباً
+Cat,قطة,/kæt/,https://cdn-icons-png.flaticon.com/512/616/616430.png,The cat is cute,القطة لطيفة
+House,منزل,/haʊs/,https://cdn-icons-png.flaticon.com/512/609/609803.png,This is a big house,هذا منزل كبير
+Dog,كلب,/dɒɡ/,https://cdn-icons-png.flaticon.com/512/616/616408.png,The dog barks,الكلب ينبح
+Sun,شمس,/sʌn/,https://cdn-icons-png.flaticon.com/512/869/869869.png,The sun is hot,الشمس حارة
+Moon,قمر,/muːn/,https://cdn-icons-png.flaticon.com/512/1823/1823324.png,Look at the moon,انظر إلى القمر
+Water,ماء,/ˈwɔː.tər/,https://cdn-icons-png.flaticon.com/512/3105/3105807.png,Drink water daily,اشرب الماء يومياً
+Tree,شجرة,/triː/,https://cdn-icons-png.flaticon.com/512/490/490091.png,Green tree,شجرة خضراء`;
+        
+        // =================================================================
+
+        let fullDatabase = [];
+        const QUESTIONS_LIMIT = 10; 
+        let quizData = [];
+        let currentIndex = 0;
+        let scoreCorrect = 0;
+        let scoreWrong = 0;
+        let isAnswering = false;
+        let totalAttempts = 0;
+        let currentMode = "en_ar";
+
+        const card = document.getElementById('questionCard');
+        const cardFront = document.getElementById('cardFront');
+        const cardBack = document.getElementById('cardBack');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const correctEl = document.getElementById('correctCount');
+        const wrongEl = document.getElementById('wrongCount');
+        const progressEl = document.getElementById('progressCounter');
+        const promoModal = document.getElementById('promoModal');
+        const searchInput = document.getElementById('searchInput');
+        const searchResults = document.getElementById('searchResults');
+        const clearBtn = document.getElementById('clearBtn');
+
+        // 🔥 قراءة البيانات اليدوية فوراً (بدون تحميل)
+        function loadManualData() {
+            Papa.parse(manualCSV, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if (!results.data || results.data.length === 0) {
+                        cardFront.innerHTML = "الملف فارغ!";
+                        return;
+                    }
+                    fullDatabase = results.data.map(row => {
+                        let newRow = {};
+                        for (let key in row) newRow[key.trim()] = row[key] ? row[key].trim() : "";
+                        return newRow;
+                    });
+                    initGame();
+                },
+                error: function(err) { 
+                    cardFront.innerHTML = "<div style='color:red'>خطأ في البيانات اليدوية</div>"; 
+                }
+            });
+        }
+
+        // تشغيل التحميل مباشرة
+        loadManualData();
+
+        function downloadFullData() {
+            if (!manualCSV) { alert("لا توجد بيانات للتحميل."); return; }
+            const blob = new Blob([manualCSV], { type: 'text/plain;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", "database.txt");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function normalizeText(text) {
+            if (!text) return "";
+            let t = text.toString().toLowerCase();
+            t = t.replace(/[ً-ٟـ]/g, '');
+            t = t.replace(/[أإآ]/g, 'ا');
+            t = t.replace(/ة/g, 'ه');
+            t = t.replace(/[ىي]/g, 'ي');
+            t = t.replace(/[^a-z0-9؀-ۿ]/g, '');
+            return t;
+        }
+
+        function performSearch() {
+            let rawQuery = searchInput.value;
+            searchResults.innerHTML = '';
+            if (!rawQuery || rawQuery.trim().length === 0) {
+                clearBtn.style.display = 'none'; searchResults.style.display = 'none'; return;
+            }
+            clearBtn.style.display = 'block';
+            let searchKey = normalizeText(rawQuery);
+            const matches = fullDatabase.filter(item => {
+                return Object.values(item).some(val => {
+                    if (!val) return false;
+                    let strVal = val.toString();
+                    if (strVal.includes('http') || strVal.length > 50) return false;
+                    return normalizeText(strVal).includes(searchKey);
+                });
+            });
+
+            if (matches.length === 0) {
+                searchResults.innerHTML = '<div class="search-item">لا توجد نتائج</div>';
+            } else {
+                matches.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'search-item';
+                    let enText = item.en || item.english || Object.values(item).find(v => /[a-zA-Z]/.test(v));
+                    let arText = item.ar || item.arabic || Object.values(item).find(v => /[؀-ۿ]/.test(v));
+                    div.innerHTML = `<span class="search-en">${enText}</span><span class="search-ar">${arText}</span>`;
+                    div.onclick = () => loadSearchedWord(item);
+                    searchResults.appendChild(div);
+                });
+            }
+            searchResults.style.display = 'flex';
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn_${mode}`).classList.add('active');
+            if(fullDatabase.length > 0) initGame();
+        }
+
+        function initGame() {
+            optionsContainer.removeAttribute('style'); 
+            const shuffled = [...fullDatabase].sort(() => 0.5 - Math.random());
+            quizData = shuffled.slice(0, Math.min(QUESTIONS_LIMIT, shuffled.length));
+            currentIndex = 0; scoreCorrect = 0; scoreWrong = 0; totalAttempts = 0;
+            card.classList.remove('is-flipped');
+            updateUI();
+            loadQuestion();
+        }
+
+        function updateUI() {
+            correctEl.textContent = scoreCorrect;
+            wrongEl.textContent = scoreWrong;
+        }
+
+        function flipCard() { 
+            if(currentIndex >= quizData.length) return;
+            card.classList.toggle('is-flipped'); 
+        }
+
+        function handleEnter(event) { if (event.key === 'Enter') performSearch(); }
+        function clearSearch() { searchInput.value = ''; clearBtn.style.display = 'none'; searchResults.style.display = 'none'; searchInput.focus(); }
+        
+        function loadSearchedWord(item) {
+            searchResults.style.display = 'none'; searchInput.value = ''; clearBtn.style.display = 'none';
+            quizData[currentIndex] = item; card.classList.remove('is-flipped'); isAnswering = false; loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (currentIndex >= quizData.length) { finishGame(); return; }
+            if (!card.classList.contains('is-flipped')) {
+                isAnswering = false;
+                const item = quizData[currentIndex];
+                let enVal = item.en || item.english || Object.values(item).find(v => /[a-zA-Z]/.test(v));
+                let arVal = item.ar || item.arabic || Object.values(item).find(v => /[؀-ۿ]/.test(v));
+                
+                let qText = (currentMode === "en_ar") ? enVal : arVal;
+                let aText = (currentMode === "en_ar") ? arVal : enVal;
+                let imgSrc = item.image || item.Image || "";
+                let pronunciation = (currentMode === "en_ar") ? (item.Pronunciation || "") : "";
+
+                cardFront.innerHTML = `
+                    <div>${qText}</div>
+                    ${pronunciation ? `<div class="word-pronunciation">${pronunciation}</div>` : ''}
+                    <img src="${imgSrc}" id="currentImg" class="card-img" onerror="this.style.display='none'">
+                `;
+                cardFront.style.direction = (currentMode === "en_ar") ? "ltr" : "rtl";
+                
+                cardBack.innerHTML = `
+                    <div class="word-meaning">${aText}</div>
+                    <div class="example-en">"${item.example || ''}"</div>
+                    <div class="example-ar">${item.ex_ar || ''}</div>
+                `;
+
+                progressEl.textContent = `${currentIndex + 1} / ${quizData.length}`;
+
+                let options = [aText];
+                let wrongKey = (currentMode === "en_ar") ? "ar" : "en"; 
+                if(!item[wrongKey]) {
+                    if (currentMode === "en_ar") wrongKey = Object.keys(item).find(k => /[؀-ۿ]/.test(item[k]));
+                    else wrongKey = Object.keys(item).find(k => /[a-zA-Z]/.test(item[k]));
+                }
+
+                let allWrongOptions = fullDatabase.filter(row => {
+                   let val = row[wrongKey] || (currentMode === "en_ar" ? (row.ar||row.arabic) : (row.en||row.english));
+                   return val !== aText;
+                }).map(row => row[wrongKey] || (currentMode === "en_ar" ? (row.ar||row.arabic) : (row.en||row.english)));
+
+                allWrongOptions.sort(() => 0.5 - Math.random());
+                options = options.concat(allWrongOptions.slice(0, 3));
+                options.sort(() => 0.5 - Math.random());
+
+                optionsContainer.innerHTML = '';
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.textContent = opt;
+                    btn.style.direction = (currentMode === "en_ar") ? "rtl" : "ltr";
+                    btn.onclick = () => checkAnswer(btn, opt, aText);
+                    optionsContainer.appendChild(btn);
+                });
+            }
+        }
+
+        function checkAnswer(btn, val, correct) {
+            if (isAnswering) return;
+            isAnswering = true; totalAttempts++;
+            const allBtns = document.querySelectorAll('.option-btn');
+            const currentImg = document.getElementById('currentImg');
+
+            if (val === correct) {
+                btn.classList.add('correct'); scoreCorrect++;
+                if(currentImg) currentImg.classList.add('pop-in');
+            } else {
+                btn.classList.add('wrong'); scoreWrong++;
+                if (!card.classList.contains('is-flipped')) card.classList.add('is-flipped');
+                allBtns.forEach(b => { if (b.textContent === correct) b.classList.add('correct'); });
+            }
+            allBtns.forEach(b => b.classList.add('disabled'));
+            updateUI();
+            setTimeout(() => {
+                if (totalAttempts > 0 && totalAttempts % 5 === 0) showPromoModal();
+                else {
+                    if (card.classList.contains('is-flipped')) {
+                        card.classList.remove('is-flipped');
+                        setTimeout(() => { currentIndex++; loadQuestion(); }, 800); 
+                    } else { currentIndex++; loadQuestion(); }
+                }
+            }, 2000);
+        }
+
+        function showPromoModal() { promoModal.style.display = 'flex'; }
+        function closeModal() { 
+            promoModal.style.display = 'none'; 
+            if (card.classList.contains('is-flipped')) {
+                card.classList.remove('is-flipped');
+                setTimeout(() => { currentIndex++; loadQuestion(); }, 800);
+            } else { currentIndex++; loadQuestion(); }
+        }
+
+        function finishGame() {
+            card.classList.remove('is-flipped');
+            const percentage = quizData.length > 0 ? Math.round((scoreCorrect / quizData.length) * 100) : 0;
+            cardFront.innerHTML = `
+                <div style="font-size:3rem;">🏁</div>
+                <div style="font-size:1.4rem; margin:8px 0;">انتهى الاختبار!</div>
+                <div class="result-stats">
+                    <div style="color:var(--success)">إجابات صحيحة: <span>${scoreCorrect}</span></div>
+                    <div style="color:var(--danger)">أخطاء: <span>${scoreWrong}</span></div>
+                    <div style="color:var(--primary)">النسبة: <span>${percentage}%</span></div>
+                </div>
+            `;
+            cardBack.innerHTML = `
+                <div class="cta-content">
+                    <img src="https://cdn-icons-png.flaticon.com/512/2232/2232688.png" alt="Offer" class="cta-img">
+                    <div class="cta-title">طور لغتك أكثر!</div>
+                    <p class="cta-desc">حمل الكتاب الكامل الذي يحتوي على أكثر من 5000 كلمة وجملة.</p>
+                    <a href="https://example.com/book" target="_blank" class="cta-btn">📥 تحميل الكتاب الآن</a>
+                </div>
+            `;
+            setTimeout(() => { card.classList.add('is-flipped'); }, 3000);
+            optionsContainer.style.display = 'flex'; optionsContainer.style.flexDirection = 'column'; optionsContainer.style.height = 'auto';
+            const msg = `جبت ${scoreCorrect}/${quizData.length} (${percentage}%) فالتطبيق!`;
+            optionsContainer.innerHTML = `
+                <button class="option-btn" onclick="initGame()" style="background:#2563eb; color:white; justify-content:center; margin-bottom:5px;">🔄 إعادة المحاولة</button>
+                <a href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" class="whatsapp-btn">شارك نتيجتك 📱</a>
+            `;
+        }
+    </script>
+</body>
+</html>
